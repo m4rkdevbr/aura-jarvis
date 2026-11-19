@@ -120,7 +120,7 @@ class VoiceFocusTest {
         // Normal rooms now also tune detection, but for speed (quick turn end), not for noise.
         val normal = JSONObject(LiveProtocol.setup("m", "Leda", "s", org.json.JSONArray()))
             .getJSONObject("setup").getJSONObject("realtimeInputConfig").getJSONObject("automaticActivityDetection")
-        assertEquals("START_SENSITIVITY_HIGH", normal.getString("startOfSpeechSensitivity"))
+        assertTrue(!normal.has("startOfSpeechSensitivity")) // server default: noise must not hold the turn open
         assertTrue(normal.getInt("silenceDurationMs") < calm.getInt("silenceDurationMs"))
     }
 }

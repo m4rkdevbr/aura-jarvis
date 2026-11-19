@@ -69,7 +69,9 @@ object LiveProtocol {
             JSONObject().put(
                 "automaticActivityDetection",
                 JSONObject()
-                    .put("startOfSpeechSensitivity", if (calm) "START_SENSITIVITY_LOW" else "START_SENSITIVITY_HIGH")
+                    // Normal rooms keep the server's start sensitivity: HIGH made room noise count as
+                    // speech and delayed the end of turn (measured: median 1.9 s instead of 1.5 s).
+                    .apply { if (calm) put("startOfSpeechSensitivity", "START_SENSITIVITY_LOW") }
                     .put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
                     .put("prefixPaddingMs", if (calm) 200 else 100)
                     .put("silenceDurationMs", if (calm) CALM_SILENCE_MS else SILENCE_MS),

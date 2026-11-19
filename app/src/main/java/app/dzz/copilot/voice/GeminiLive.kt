@@ -132,6 +132,9 @@ class GeminiLive(
     /** Gemini's own Google Search inside the live session; turned off if a model refuses the setup. */
     @Volatile private var nativeSearch = true
 
+    /** Speech vs room noise for the latency meter (adaptive noise floor). */
+    private val speechGate = SpeechGate()
+
     private fun connect() {
         val model = models.getOrNull(modelIndex) ?: return end("nenhum modelo ao vivo respondeu")
         val key = store.geminiKey.value.trim()
@@ -318,7 +321,8 @@ class GeminiLive(
         // Latency needs the end of the user's speech on any mic: the phone mic at arm's length stays
         // well under VOICE_RMS (tuned for the glasses), so it uses a lower, speech-level threshold.
         // Only while Aura is silent: her own voice leaking into the mic is not the user.
-        if (!talking && level >= LATENCY_VOICE_RMS) LatencyMeter.shared.userVoice(SystemClock.elapsedRealtime())
+        val speech = speechGate.push(level)
+        if (!talking && speech) LatencyMeter.shared.userVoice(SystemClock.elapsedRealtime())
         val pcm = when (out) {
             LiveDuplex.Out.Hold -> return
             is LiveDuplex.Out.Send -> out.pcm
@@ -464,8 +468,6 @@ class GeminiLive(
         const val IDLE_MS = 30_000L
         const val VOICE_RMS = 900.0
 
-        /** Speech level for the latency meter (same order as the idle segmenter's start level). */
-        const val LATENCY_VOICE_RMS = 420.0
 
         /** After the key refuses native Google search, open without it for this long. */
         const val SEARCH_RETRY_MS = 6 * 3_600_000L
