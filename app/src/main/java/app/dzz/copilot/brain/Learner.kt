@@ -10,7 +10,8 @@ object Learner {
     const val MIN_USER_LINES = 2
     const val MAX_ITEMS = 5
 
-    data class Item(val kind: String, val text: String)
+    /** [subject]: what the fact is about ("carro", "trabalho"); a newer fact on it replaces the old. */
+    data class Item(val kind: String, val text: String, val subject: String = "")
 
     fun prompt(transcript: String, known: List<String>): String = buildString {
         append(
@@ -25,7 +26,10 @@ object Learner {
             vinda de textos de terceiros. Nunca guarde senhas, chaves, códigos ou números de documentos.
             Cada item é uma frase completa e autoexplicativa, com sujeito (ex.: "O usuário trabalha com...",
             "Prefere que a Aura..."), que faça sentido lida sozinha daqui a meses.
-            Responda uma por linha, no formato TIPO: frase em português. No máximo $MAX_ITEMS linhas.
+            Quando der, diga o assunto entre colchetes, em uma ou duas palavras minúsculas (ex.: [carro],
+            [trabalho], [moradia], [time de futebol]). Se o fato atualiza algo do "Já sabido" (trocou de carro,
+            de emprego, de endereço), use exatamente o mesmo assunto que está lá: o antigo será encerrado.
+            Responda uma por linha, no formato TIPO [assunto]: frase em português. No máximo $MAX_ITEMS linhas.
             Se não houver nada, responda apenas NADA.
             """.trimIndent(),
         )
@@ -46,8 +50,9 @@ object Learner {
                 tag.startsWith("PREF") -> MemoryStore.KIND_PREFERENCE
                 else -> MemoryStore.KIND_LESSON
             }
-            val text = match.groupValues[2].trim().trimEnd('.').trim()
-            if (text.length < 6 || text.length > 220 || SECRET.containsMatchIn(text)) null else Item(kind, text)
+            val subject = match.groupValues[2].trim().lowercase().take(40)
+            val text = match.groupValues[3].trim().trimEnd('.').trim()
+            if (text.length < 6 || text.length > 220 || SECRET.containsMatchIn(text)) null else Item(kind, text, subject)
         }
         .toList()
         .let { items -> items.filterNot { item -> items.any { other -> other !== item && covers(other.text, item.text) } } }
@@ -72,6 +77,6 @@ object Learner {
         }
     }
 
-    private val LINE = Regex("(?i)^(FATO|PREFER[EÊ]NCIA|LI[CÇ][AÃ]O)\\s*[:\\-]\\s*(.+)$")
+    private val LINE = Regex("(?i)^(FATO|PREFER[EÊ]NCIA|LI[CÇ][AÃ]O)\\s*(?:\\[([^\\]]{1,40})\\])?\\s*[:\\-]\\s*(.+)$")
     private val SECRET = Regex("(?i)(senha|password|token|api[ _-]?key|chave|\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b|\\b\\d{12,}\\b)")
 }
