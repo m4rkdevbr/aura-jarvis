@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             DzzTheme {
                 AppBackground {
-                    DzzApp()
+                    DzzApp(startHud = intent?.getBooleanExtra(EXTRA_HUD, false) == true)
                 }
             }
         }
@@ -132,12 +132,17 @@ class MainActivity : ComponentActivity() {
             }
         }.start()
     }
+
+    companion object {
+        /** Boolean extra: open straight into the HUD ("Modo Jarvis"), e.g. on a dedicated phone. */
+        const val EXTRA_HUD = "hud"
+    }
 }
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
 @Composable
-private fun DzzApp() {
+private fun DzzApp(startHud: Boolean = false) {
     val context = LocalContext.current
     val nav = rememberNavController()
     val stage = context.hub().stage
@@ -155,7 +160,7 @@ private fun DzzApp() {
         }
     }
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
-    val focus = route == "browser" || route == "panel"
+    val focus = route == "browser" || route == "panel" || route == "hud"
     Scaffold(
         containerColor = Color.Transparent,
         bottomBar = {
@@ -206,7 +211,7 @@ private fun DzzApp() {
     ) { padding ->
         NavHost(
             nav,
-            startDestination = "home",
+            startDestination = if (startHud) "hud" else "home",
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
@@ -239,7 +244,13 @@ private fun DzzApp() {
                     onGuide = { nav.navigate("guide") },
                     onSettings = { nav.navigate("settings") },
                     onPanel = { nav.navigate("panel") },
+                    onHud = { nav.navigate("hud") },
                 )
+            }
+            composable("hud") {
+                app.dzz.copilot.ui.hud.HudScreen(onExit = {
+                    if (!nav.popBackStack()) nav.navigate("home") { popUpTo("hud") { inclusive = true } }
+                })
             }
             composable("glasses") { GlassesScreen(onSettings = { nav.navigate("settings") }) }
             composable("aura") { ChatScreen() }

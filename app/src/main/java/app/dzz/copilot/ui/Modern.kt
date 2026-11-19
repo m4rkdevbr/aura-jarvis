@@ -81,9 +81,12 @@ object OrbMotion {
     fun spin(ms: Long, periodMs: Int): Float = (ms % (periodMs * 4L)).toFloat() / (periodMs * 4L) * 360f
 }
 
-/** Milliseconds since the orb appeared, ticking [fps] times a second (0 = frozen). */
+/**
+ * Milliseconds since the caller appeared, ticking [fps] times a second (0 = frozen) and only while
+ * the screen is visible. Shared by the orb and the HUD reactor.
+ */
 @Composable
-private fun rememberOrbClock(fps: Int): MutableLongState {
+internal fun rememberOrbClock(fps: Int): MutableLongState {
     val clock = remember { mutableLongStateOf(0L) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(fps, lifecycle) {
