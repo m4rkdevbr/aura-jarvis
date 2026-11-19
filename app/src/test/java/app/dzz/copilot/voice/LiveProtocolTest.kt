@@ -12,6 +12,19 @@ import java.util.Base64
 
 class LiveProtocolTest {
     @Test
+    fun turnEndsQuicklyInNormalRoomsAndMoreCarefullyInNoisyOnes() {
+        fun detection(calm: Boolean) = JSONObject(LiveProtocol.setup("m", "Leda", "s", org.json.JSONArray(), calm = calm))
+            .getJSONObject("setup").getJSONObject("realtimeInputConfig").getJSONObject("automaticActivityDetection")
+        val normal = detection(calm = false)
+        assertEquals(LiveProtocol.SILENCE_MS, normal.getInt("silenceDurationMs"))
+        assertEquals("END_SENSITIVITY_HIGH", normal.getString("endOfSpeechSensitivity"))
+        val noisy = detection(calm = true)
+        assertEquals(LiveProtocol.CALM_SILENCE_MS, noisy.getInt("silenceDurationMs"))
+        assertEquals("START_SENSITIVITY_LOW", noisy.getString("startOfSpeechSensitivity"))
+        assertTrue(LiveProtocol.SILENCE_MS < LiveProtocol.CALM_SILENCE_MS)
+    }
+
+    @Test
     fun setupCarriesModelVoiceToolsAndTranscription() {
         val tools = LiveProtocol.functions(
             listOf(

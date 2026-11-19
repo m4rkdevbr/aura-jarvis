@@ -109,7 +109,8 @@ class GeminiLive(
         modelText.clear()
         models = (listOf(store.liveModel.value.trim()) + FALLBACK_MODELS).filter { it.isNotBlank() }.distinct()
         modelIndex = 0
-        nativeSearch = !store.onlyLocal.value
+        nativeSearch = !store.onlyLocal.value &&
+            (searchRefusedAt == 0L || SystemClock.elapsedRealtime() - searchRefusedAt > SEARCH_RETRY_MS)
         renewing = false
         resumeHandle = null
         reconnects = 0
@@ -180,8 +181,10 @@ class GeminiLive(
             return
         }
         if (nativeSearch && !renewing) {
-            Log.w(TAG, "Live recusou a busca nativa; tentando de novo sem ela")
+            Log.w(TAG, "Live recusou a busca nativa; tentando de novo sem ela (e sem ela pelas próximas horas)")
             nativeSearch = false
+            // Each refusal cost ~1 s on every "Aura" (open, refused, reopen). Remember it.
+            searchRefusedAt = SystemClock.elapsedRealtime()
             connect()
             return
         }
@@ -310,11 +313,12 @@ class GeminiLive(
             runCatching { onSpeaking(talking) }
         }
         val out = synchronized(duplex) { duplex.push(frame, n, talking) }
-        if (SpeechSegmenter.rms(frame, n) >= VOICE_RMS) {
-            lastActivity = SystemClock.elapsedRealtime()
-            // Only while Aura is silent: her own voice leaking into the mic is not the user.
-            if (!talking) LatencyMeter.shared.userVoice(lastActivity)
-        }
+        val level = SpeechSegmenter.rms(frame, n)
+        if (level >= VOICE_RMS) lastActivity = SystemClock.elapsedRealtime()
+        // Latency needs the end of the user's speech on any mic: the phone mic at arm's length stays
+        // well under VOICE_RMS (tuned for the glasses), so it uses a lower, speech-level threshold.
+        // Only while Aura is silent: her own voice leaking into the mic is not the user.
+        if (!talking && level >= LATENCY_VOICE_RMS) LatencyMeter.shared.userVoice(SystemClock.elapsedRealtime())
         val pcm = when (out) {
             LiveDuplex.Out.Hold -> return
             is LiveDuplex.Out.Send -> out.pcm
@@ -459,6 +463,15 @@ class GeminiLive(
         const val WATCH_TOOL = "watch_mode"
         const val IDLE_MS = 30_000L
         const val VOICE_RMS = 900.0
+
+        /** Speech level for the latency meter (same order as the idle segmenter's start level). */
+        const val LATENCY_VOICE_RMS = 420.0
+
+        /** After the key refuses native Google search, open without it for this long. */
+        const val SEARCH_RETRY_MS = 6 * 3_600_000L
+
+        /** Process-wide: survives the per-conversation GeminiLive state. */
+        @Volatile private var searchRefusedAt = 0L
         const val TOOL_TIMEOUT_MS = 25_000L
         private val SLOW_TOOLS = setOf("look", "analyze_problem", "create_image", "web_search", "deep_think")
 

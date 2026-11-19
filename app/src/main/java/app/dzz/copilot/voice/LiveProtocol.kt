@@ -25,6 +25,12 @@ sealed class LiveEvent {
  * function calls over the same socket. Pure JSON, no Android, so it is unit tested.
  */
 object LiveProtocol {
+    /** Silence that ends the user's turn in a normal room (server default is much longer). */
+    const val SILENCE_MS = 400
+
+    /** Same, in noisy rooms ("calm" mode), where a short pause is often someone else talking. */
+    const val CALM_SILENCE_MS = 700
+
     const val URL =
         "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
     const val INPUT_RATE = 16_000
@@ -54,20 +60,21 @@ object LiveProtocol {
             resumeHandle?.takeIf { it.isNotBlank() }?.let { resume.put("handle", it) }
             setup.put("sessionResumption", resume)
         }
-        if (calm) {
-            // Noisy rooms: a turn starts only on clear, close speech and ends promptly when the user stops.
-            setup.put(
-                "realtimeInputConfig",
-                JSONObject().put(
-                    "automaticActivityDetection",
-                    JSONObject()
-                        .put("startOfSpeechSensitivity", "START_SENSITIVITY_LOW")
-                        .put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
-                        .put("prefixPaddingMs", 200)
-                        .put("silenceDurationMs", 700),
-                ),
-            )
-        }
+        // End of turn decides most of the latency the user feels: the server's default waits for a
+        // long silence. Measured on the Note10+: median ~1.5 s from end of speech to first audio.
+        // Normal rooms answer after SILENCE_MS; noisy rooms ("calm") only start on clear, close
+        // speech and keep a longer pause so background talk does not end the turn.
+        setup.put(
+            "realtimeInputConfig",
+            JSONObject().put(
+                "automaticActivityDetection",
+                JSONObject()
+                    .put("startOfSpeechSensitivity", if (calm) "START_SENSITIVITY_LOW" else "START_SENSITIVITY_HIGH")
+                    .put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
+                    .put("prefixPaddingMs", if (calm) 200 else 100)
+                    .put("silenceDurationMs", if (calm) CALM_SILENCE_MS else SILENCE_MS),
+            ),
+        )
         val tools = JSONArray()
         // Grounded search inside the live session: no extra round trip through our own web_search.
         if (googleSearch) tools.put(JSONObject().put("googleSearch", JSONObject()))
@@ -193,7 +200,8 @@ object LiveProtocol {
 class LiveDuplex(
     private val bargeRms: Double = 3_000.0,
     private val bargeFrames: Int = 12,
-    private val chunkFrames: Int = 5,
+    /** 2 frames = 40 ms per message: the server hears the end of speech up to 60 ms sooner than with 100 ms. */
+    private val chunkFrames: Int = 2,
     private val tailFrames: Int = 20,
     private val echoMargin: Double = 2.5,
     /** Optional check that the held audio is the user's own voice (voice print). */
