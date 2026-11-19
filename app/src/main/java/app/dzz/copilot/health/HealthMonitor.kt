@@ -204,7 +204,7 @@ class HealthMonitor(
                     append("Correção: reabrindo o canal de comando dos óculos.\n")
                 }
                 LinkPhase.Idle, LinkPhase.Failed -> {
-                    glasses.reconnectSaved()
+                    glasses.reconnectSaved(manual = true)
                     append("Correção: reconectando os óculos.\n")
                 }
                 else -> Unit

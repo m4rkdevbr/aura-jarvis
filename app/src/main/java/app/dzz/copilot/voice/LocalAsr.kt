@@ -42,6 +42,29 @@ class LocalAsr(context: Context) {
         }
     }
 
+    /**
+     * Cheap first pass for idle speech: decodes the segment against a tiny grammar (the wake word
+     * variants plus "[unk]") instead of the whole Portuguese vocabulary. Most idle speech (TV, other
+     * people) stops here; only a hit pays for the full [transcribe] that confirms it. Null when the
+     * model is not loaded, so callers fall back to the full transcript.
+     */
+    fun hearsWake(pcm: ByteArray): Boolean? {
+        val m = model ?: return null
+        return runCatching {
+            Recognizer(m, SAMPLE_RATE.toFloat(), WAKE_GRAMMAR).use { rec ->
+                val words = StringBuilder()
+                var at = 0
+                while (at < pcm.size) {
+                    val n = minOf(CHUNK, pcm.size - at)
+                    if (rec.acceptWaveForm(pcm.copyOfRange(at, at + n), n)) words.append(' ').append(JSONObject(rec.result).optString("text"))
+                    at += n
+                }
+                words.append(' ').append(JSONObject(rec.finalResult).optString("text"))
+                hasWake(words.toString())
+            }
+        }.onFailure { Log.w(TAG, "detecção da palavra: ${it.message}") }.getOrNull()
+    }
+
     /** Full offline transcript of one segment (16 kHz, mono, 16-bit little endian), or null. */
     fun transcribe(pcm: ByteArray): String? {
         val m = model ?: return null
@@ -89,6 +112,9 @@ class LocalAsr(context: Context) {
         private const val MODEL_VERSION = "vosk-model-small-pt-0.3"
 
         private val WAKE = Regex("\\b(aura|aurea|aurinha)\\b")
+
+        /** Vosk grammar for [hearsWake]: wake word variants; anything else maps to "[unk]". */
+        const val WAKE_GRAMMAR = "[\"aura\", \"áurea\", \"aurinha\", \"[unk]\"]"
 
         /** True when an offline transcript contains the wake word. */
         fun hasWake(text: String?): Boolean = text != null && WAKE.containsMatchIn(AuraCommands.normalize(text))

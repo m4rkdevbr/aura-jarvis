@@ -1,12 +1,6 @@
 package app.dzz.copilot.ui
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,13 +19,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableLongState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -51,31 +52,70 @@ fun orbLabel(phase: AuraPhase): String = when (phase) {
     AuraPhase.Running -> "Pensando"
 }
 
+/** Orb motion as plain math over a millisecond clock, so it can be unit tested. */
+object OrbMotion {
+    fun periodMs(phase: AuraPhase): Int = when (phase) {
+        AuraPhase.Off -> 4_000
+        AuraPhase.Listening -> 2_600
+        AuraPhase.Awake -> 1_100
+        AuraPhase.Running -> 800
+    }
+
+    /** Redraws per second: frozen when off, calm while waiting, smooth while talking/working. */
+    fun fps(phase: AuraPhase): Int = when (phase) {
+        AuraPhase.Off -> 0
+        AuraPhase.Listening -> 12
+        AuraPhase.Awake, AuraPhase.Running -> 30
+    }
+
+    /** Scale that eases 0.94 → peak → 0.94 once per [periodMs] * 2 (same as the old reverse tween). */
+    fun breath(ms: Long, periodMs: Int, phase: AuraPhase): Float {
+        val peak = if (phase == AuraPhase.Off) 0.96f else 1.04f
+        val cycle = (ms % (periodMs * 2L)).toFloat() / periodMs // 0..2
+        val linear = if (cycle <= 1f) cycle else 2f - cycle
+        val eased = linear * linear * (3f - 2f * linear) // smoothstep
+        return 0.94f + (peak - 0.94f) * eased
+    }
+
+    /** Ring angle in degrees: one turn every [periodMs] * 4. */
+    fun spin(ms: Long, periodMs: Int): Float = (ms % (periodMs * 4L)).toFloat() / (periodMs * 4L) * 360f
+}
+
+/** Milliseconds since the orb appeared, ticking [fps] times a second (0 = frozen). */
+@Composable
+private fun rememberOrbClock(fps: Int): MutableLongState {
+    val clock = remember { mutableLongStateOf(0L) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(fps, lifecycle) {
+        if (fps <= 0) return@LaunchedEffect
+        // Only while the screen is visible: the composition stays alive in the background and a
+        // plain loop kept ticking there (~15% CPU with the app minimised).
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val start = SystemClock.uptimeMillis() - clock.longValue
+            val step = 1_000L / fps
+            while (true) {
+                clock.longValue = SystemClock.uptimeMillis() - start
+                delay(step)
+            }
+        }
+    }
+    return clock
+}
+
 /**
  * Aura's presence: a glowing violet-to-cyan orb that breathes while she waits, pulses faster
  * while she talks or works, and goes grey when off. Tapping it starts a conversation.
  */
 @Composable
 fun AuraOrb(phase: AuraPhase, size: Dp = 200.dp, onClick: (() -> Unit)? = null) {
-    val transition = rememberInfiniteTransition(label = "orb")
-    val speed = when (phase) {
-        AuraPhase.Off -> 4_000
-        AuraPhase.Listening -> 2_600
-        AuraPhase.Awake -> 1_100
-        AuraPhase.Running -> 800
-    }
-    val breath by transition.animateFloat(
-        initialValue = 0.94f,
-        targetValue = if (phase == AuraPhase.Off) 0.96f else 1.04f,
-        animationSpec = infiniteRepeatable(tween(speed, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "breath",
-    )
-    val spin by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(speed * 4, easing = LinearEasing)),
-        label = "spin",
-    )
+    val speed = OrbMotion.periodMs(phase)
+    // The orb used to animate at the display rate (60 fps at 1440x3040, ~28 ms per frame), which
+    // kept ~60–110% of a CPU core busy whenever the screen was open. A capped clock gives the same
+    // motion at a fraction of the frames, and none at all while Aura is off. The values are read
+    // only inside graphicsLayer lambdas, so a tick redraws the layer without recomposing.
+    val clock = rememberOrbClock(OrbMotion.fps(phase))
+    val breath = remember(phase) { derivedStateOf { OrbMotion.breath(clock.longValue, speed, phase) } }
+    val spin = remember(phase) { derivedStateOf { OrbMotion.spin(clock.longValue, speed) } }
     val off = phase == AuraPhase.Off
     val core = if (off) listOf(Color(0xFF3A3F55), Color(0xFF1A1D2B)) else listOf(Cyan, Violet, Color(0xFF2B1B6B))
     val clickModifier = if (onClick != null) {
@@ -88,14 +128,17 @@ fun AuraOrb(phase: AuraPhase, size: Dp = 200.dp, onClick: (() -> Unit)? = null) 
         Box(
             Modifier
                 .fillMaxSize()
-                .scale(breath * 1.08f)
+                .graphicsLayer {
+                    scaleX = breath.value * 1.08f
+                    scaleY = breath.value * 1.08f
+                }
                 .background(
                     Brush.radialGradient(listOf((if (off) Color.Gray else Violet).copy(alpha = 0.35f), Color.Transparent)),
                     CircleShape,
                 ),
         )
         // Rotating ring.
-        Canvas(Modifier.fillMaxSize(0.86f).rotate(spin)) {
+        Canvas(Modifier.fillMaxSize(0.86f).graphicsLayer { rotationZ = spin.value }) {
             drawCircle(
                 brush = Brush.sweepGradient(
                     listOf(Color.Transparent, (if (off) Color.Gray else Cyan).copy(alpha = 0.9f), Color.Transparent),
@@ -107,8 +150,12 @@ fun AuraOrb(phase: AuraPhase, size: Dp = 200.dp, onClick: (() -> Unit)? = null) 
         Box(
             Modifier
                 .fillMaxSize(0.66f)
-                .scale(breath)
-                .clip(CircleShape)
+                .graphicsLayer {
+                    scaleX = breath.value
+                    scaleY = breath.value
+                    clip = true
+                    shape = CircleShape
+                }
                 .background(Brush.radialGradient(core, center = Offset.Unspecified))
                 .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape),
         )

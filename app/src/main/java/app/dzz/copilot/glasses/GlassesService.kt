@@ -3,8 +3,11 @@ package app.dzz.copilot.glasses
 import android.Manifest
 import android.app.PendingIntent
 import android.app.Service
+import android.bluetooth.BluetoothDevice
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.location.Location
@@ -15,6 +18,7 @@ import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import app.dzz.copilot.MainActivity
 import app.dzz.copilot.R
 import app.dzz.copilot.hub
@@ -40,6 +44,27 @@ class GlassesService : Service() {
     private val nearby = HashSet<String>()
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    /** Wakes the reconnect as soon as the glasses come back on Bluetooth (see onGlassesNearby). */
+    private val aclReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != BluetoothDevice.ACTION_ACL_CONNECTED) return
+            val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                ?: return
+            val name = runCatching { device.name }.getOrNull()
+            hub().glasses.onGlassesNearby(name)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        ContextCompat.registerReceiver(
+            this,
+            aclReceiver,
+            IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED),
+            ContextCompat.RECEIVER_EXPORTED,
+        )
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Channels.ensure(this)
@@ -89,6 +114,7 @@ class GlassesService : Service() {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(aclReceiver) }
         hub().aura.stop()
         stopLocation()
         scope.cancel()
