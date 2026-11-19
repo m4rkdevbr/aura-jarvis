@@ -160,6 +160,8 @@ fun HudScreen(onExit: () -> Unit) {
             val auraPanel: @Composable (Modifier) -> Unit = { m ->
                 HudPanel("AURA", m) {
                     Pair2(orbLabel(aura.phase).uppercase(Locale.ROOT), if (aura.glassesMic) "mic óculos" else "mic celular", HudDim, labelColor = phaseColor(aura.phase))
+                    val brain = if (hub.aura.live.active) "Gemini Live (principal)" else app.dzz.copilot.brain.BrainPolicy.role(hub.copilot.brainProvider())
+                    Pair2("cérebro", brain, if (brain.contains("reserva")) HudAmber else HudDim)
                     if (aura.heard.isNotBlank()) Line("› ${aura.heard}", Paper, maxLines = 2)
                     Line(aura.reply, MutedField, maxLines = 3)
                 }

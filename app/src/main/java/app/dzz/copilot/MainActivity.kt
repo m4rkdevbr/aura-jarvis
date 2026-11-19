@@ -109,6 +109,12 @@ class MainActivity : ComponentActivity() {
                     "installed=${hub.onDeviceLlm.isInstalled()} enabled=${hub.store.localLfmEnabled.value} health=${hub.onDeviceLlm.probeHealth()}",
                 )
                 if (!hub.store.localLfmEnabled.value) return@Thread
+                // ~1 GB of RAM for a last-resort brain: only start it in "everything on the phone"
+                // mode. Gemma 4 (inside the app) is the offline reserve otherwise.
+                if (!app.dzz.copilot.brain.BrainPolicy.lfmAutoStart(hub.store.onlyLocal.value)) {
+                    hub.onDeviceLlm.log("LFM3 em espera: só sobe sozinho no modo \"Tudo só no celular\".")
+                    return@Thread
+                }
                 if (!hub.onDeviceLlm.isInstalled()) {
                     hub.onDeviceLlm.log("Cérebro não instalado — use Ajustes → Instalar.")
                     return@Thread
