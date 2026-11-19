@@ -101,6 +101,7 @@ fun HudScreen(onExit: () -> Unit) {
     val glasses by hub.glasses.snapshot.collectAsState()
     val tasks by hub.vault.tasks.collectAsState()
     val issues by hub.aura.health.issues.collectAsState()
+    val latency by app.dzz.copilot.voice.LatencyMeter.shared.stats.collectAsState()
 
     val sampler = remember { HudSampler(context) }
     var vitals by remember { mutableStateOf(HudVitals()) }
@@ -162,6 +163,7 @@ fun HudScreen(onExit: () -> Unit) {
                     Pair2(orbLabel(aura.phase).uppercase(Locale.ROOT), if (aura.glassesMic) "mic óculos" else "mic celular", HudDim, labelColor = phaseColor(aura.phase))
                     val brain = if (hub.aura.live.active) "Gemini Live (principal)" else app.dzz.copilot.brain.BrainPolicy.role(hub.copilot.brainProvider())
                     Pair2("cérebro", brain, if (brain.contains("reserva")) HudAmber else HudDim)
+                    Pair2("latência", latencyText(latency), latencyColor(latency.medianMs ?: latency.lastMs))
                     if (aura.heard.isNotBlank()) Line("› ${aura.heard}", Paper, maxLines = 2)
                     Line(aura.reply, MutedField, maxLines = 3)
                 }
@@ -419,6 +421,21 @@ private fun Pair2(label: String, value: String, color: Color, labelColor: Color 
             )
         }
     }
+}
+
+/** "820 ms · med 900 · p90 1,4 s" or "sem medidas" before the first conversation. */
+private fun latencyText(s: app.dzz.copilot.voice.LatencyStats): String {
+    val last = s.lastMs ?: return "sem medidas"
+    fun f(ms: Long) = if (ms < 1_000) "$ms ms" else String.format(Locale.US, "%.1f s", ms / 1_000.0)
+    return if (s.samples < 3) f(last) else "${f(last)} · med ${f(s.medianMs ?: last)}"
+}
+
+/** Green under 1 s (the goal), amber up to 1.5 s, red above. */
+private fun latencyColor(ms: Long?): Color = when {
+    ms == null -> HudDim
+    ms <= 1_000 -> FieldGreen
+    ms <= 1_500 -> HudAmber
+    else -> Danger
 }
 
 private fun phaseColor(phase: AuraPhase): Color = when (phase) {

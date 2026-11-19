@@ -228,6 +228,7 @@ class GeminiLive(
                 LiveEvent.SetupDone -> onReady()
                 is LiveEvent.Audio -> {
                     lastActivity = SystemClock.elapsedRealtime()
+                    LatencyMeter.shared.replyAudio(lastActivity)?.let { Log.i(TAG, "latência: $it ms") }
                     player?.enqueue(event.pcm)
                 }
                 is LiveEvent.UserText -> {
@@ -309,7 +310,11 @@ class GeminiLive(
             runCatching { onSpeaking(talking) }
         }
         val out = synchronized(duplex) { duplex.push(frame, n, talking) }
-        if (SpeechSegmenter.rms(frame, n) >= VOICE_RMS) lastActivity = SystemClock.elapsedRealtime()
+        if (SpeechSegmenter.rms(frame, n) >= VOICE_RMS) {
+            lastActivity = SystemClock.elapsedRealtime()
+            // Only while Aura is silent: her own voice leaking into the mic is not the user.
+            if (!talking) LatencyMeter.shared.userVoice(lastActivity)
+        }
         val pcm = when (out) {
             LiveDuplex.Out.Hold -> return
             is LiveDuplex.Out.Send -> out.pcm
@@ -371,6 +376,7 @@ class GeminiLive(
             val ms = SystemClock.elapsedRealtime() - started
             Log.i(TAG, "ferramenta ${call.name} terminou em $ms ms (${if (ok) "ok" else "falhou"})")
             runCatching { listener.onToolDone(call.name, ms, ok) }
+            LatencyMeter.shared.toolDone(call.name, ms)
             send(LiveProtocol.toolResponse(call.id, call.name, result.take(MAX_TOOL_RESULT)))
         }
     }
