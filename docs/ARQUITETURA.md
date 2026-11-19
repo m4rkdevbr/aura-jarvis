@@ -108,6 +108,10 @@ Sem conversa ao vivo (sem chave ou sem rede), o caminho clássico é: Whisper (G
 - **Dados de terceiros não são ordens.** Notificações, e-mails, páginas, arquivos e respostas de MCP chegam marcados como informação.
 - **Regras puras e testáveis.** A lógica de decisão (protocolo, regras de proatividade, regras de saúde, aprendizado, busca em apps, entendimento de horários) fica em objetos sem Android, cobertos por testes de JVM.
 - **Fallback em tudo.** Modelos em cadeia, microfone com alternativa, conversa ao vivo que cai para o caminho clássico, IA local quando a internet some.
+- **Um cérebro principal, o resto é reserva.** O Gemini responde primeiro (Live na voz, Flash no agente); Groq, OpenRouter, Gemma no aparelho e LFM3 entram nessa ordem. Provedor que falha fica de molho por um tempo ([`brain/BrainPolicy.kt`](../app/src/main/java/app/dzz/copilot/brain/BrainPolicy.kt)), e o LFM3 só sobe sozinho no modo "Tudo só no celular".
+- **Medir antes de ajustar.** A latência percebida (fim da fala → primeiro áudio) é medida em [`voice/LatencyMeter.kt`](../app/src/main/java/app/dzz/copilot/voice/LatencyMeter.kt), com detector de fala à prova de ruído ([`voice/SpeechGate.kt`](../app/src/main/java/app/dzz/copilot/voice/SpeechGate.kt)), e aparece no HUD.
+- **Memória com tempo.** Cada fato tem assunto e data de fim: um fato novo no mesmo assunto encerra o antigo, que vai para o histórico ([`brain/MemorySubjects.kt`](../app/src/main/java/app/dzz/copilot/brain/MemorySubjects.kt)).
+- **Tela sempre ligada sem custo alto.** O Modo Jarvis ([`ui/hud/`](../app/src/main/java/app/dzz/copilot/ui/hud/)) atualiza os dados a cada 2 s só com a tela visível; as partes estáticas ficam em camadas próprias e só os anéis do reator animam, em ritmo limitado.
 
 ## Testes
 
@@ -115,13 +119,13 @@ Sem conversa ao vivo (sem chave ou sem rede), o caminho clássico é: Whisper (G
 gradlew.bat testDebugUnitTest
 ```
 
-103 testes cobrem o protocolo dos óculos, pedaços de miniatura, agente e memória, aprendizado, frameworks, skills, comandos de voz, regras de telefone e e-mail, MCP, proatividade, saúde e busca em apps. Há também um avaliador de comandos de voz ([`app/src/test/resources/eval_commands.tsv`](../app/src/test/resources/eval_commands.tsv) e [`tools/eval_device.py`](../tools/eval_device.py)).
+148 testes cobrem o protocolo dos óculos, pedaços de miniatura, agente e memória, aprendizado, frameworks, skills, política de cérebros, memória temporal, latência, comandos de voz, regras de telefone e e-mail, MCP, proatividade, saúde e busca em apps. Há também um avaliador de comandos de voz ([`app/src/test/resources/eval_commands.tsv`](../app/src/test/resources/eval_commands.tsv) e [`tools/eval_device.py`](../tools/eval_device.py)).
 
 ## Onde a arquitetura precisa crescer
 
 - `AuraSession.kt` (970 linhas) e `GlassesClient.kt` (1.300 linhas) concentram muita coisa e merecem ser divididos.
 - Não há injeção de dependências. O `AppHub` monta tudo à mão, o que é simples mas dificulta testes de integração.
-- A memória busca por palavras. Busca semântica com embeddings no aparelho é o próximo passo natural.
+- A memória busca por palavras (agora com assunto e validade). Busca semântica com embeddings no aparelho é o próximo passo natural.
 - Faltam testes instrumentados (no aparelho) e um simulador dos óculos para testar sem hardware.
 
 Veja o [ROADMAP](ROADMAP.md) para o plano.

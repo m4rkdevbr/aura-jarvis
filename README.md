@@ -12,7 +12,7 @@ Você fala "Aura". Ela escuta pelo microfone dos óculos, vê pela câmera deles
 ![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4)
-![Testes](https://img.shields.io/badge/testes-103%20passando-brightgreen)
+![Testes](https://img.shields.io/badge/testes-148%20passando-brightgreen)
 [![Contribua](https://img.shields.io/badge/contribui%C3%A7%C3%B5es-bem--vindas-orange.svg)](CONTRIBUTING.md)
 
 [Visão](docs/VISAO.md) · [Funcionalidades](docs/FUNCIONALIDADES.md) · [Arquitetura](docs/ARQUITETURA.md) · [Protocolo dos óculos](docs/PROTOCOLO-OCULOS.md) · [Roadmap](docs/ROADMAP.md) · [Compilar](docs/COMPILAR.md) · [Contribuir](CONTRIBUTING.md)
@@ -43,6 +43,8 @@ E ela é aberta. Qualquer pessoa pode ler o código, rodar no próprio celular, 
 | **Toma a iniciativa** | Resumo da manhã, lembrete antes de cada compromisso com o local e a rota, prévia do dia seguinte à noite, mensagens importantes lidas em voz alta, bateria baixa dos óculos e do celular. Tudo respeita o horário de silêncio. |
 | **Conserta a si mesma** | A cada 30 segundos ela confere óculos, Bluetooth, fotos, internet e ferramentas. Quando algo trava, ela reconecta ou reabre o canal sozinha e registra o diagnóstico. |
 | **Funciona offline** | Palavra "Aura" reconhecida sem internet (Vosk), um modelo de linguagem rodando no próprio celular (Gemma 4 com LiteRT-LM, ou LFM3-Omni via llama.cpp), tradução e leitura de texto no aparelho (ML Kit). |
+| **Modo Jarvis** | Num celular dedicado à Aura, um painel em tela cheia no estilo do HUD do Homem de Ferro: reator com o estado dela, latência da conversa, cérebro em uso, agenda, sistema, óculos e mensagens. Feito para ficar ligado o dia todo, com proteção contra marcas na tela. |
+| **Lembra o que mudou** | Um fato novo sobre o mesmo assunto (trocou de carro, de emprego, de endereço) encerra o antigo e guarda o histórico, em vez de deixar os dois competindo. |
 | **Se conecta a tudo** | Cliente MCP com OAuth: GitHub, Notion, Linear, Zapier (Google), Hugging Face e qualquer servidor MCP por HTTP viram ferramentas da Aura. Skills em Markdown ensinam rotinas novas sem programar. |
 | **Segura por padrão** | Chaves guardadas criptografadas no aparelho. Ela confirma antes de enviar mensagem, e-mail, SMS ou ligar. Texto de e-mails, notificações e páginas é tratado como informação, nunca como ordem. |
 
@@ -91,7 +93,7 @@ Os detalhes de cada bloco estão em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 ## Em números
 
 - **~18.400 linhas** de Kotlin, em 80 arquivos e 17 módulos
-- **103 testes** de unidade passando
+- **148 testes** de unidade passando
 - **49 ferramentas nativas** que a IA pode chamar, mais as de cada conexão MCP
 - **20 frameworks** de raciocínio e **11 skills** prontas
 - **6 provedores de IA** suportados (Gemini, Gemini Live, Groq, OpenRouter, Ollama Cloud, IA local)

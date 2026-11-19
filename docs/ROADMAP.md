@@ -29,6 +29,23 @@ Legenda: ✅ pronto · 🧪 pronto, em teste no hardware · 🔜 próximo · �
 | 🧪 | Proatividade: manhã, compromissos com rota, noite, mensagens, bateria |
 | 🧪 | Autodiagnóstico e autocorreção |
 
+## Aparelho dedicado e Modo Jarvis (versão 1.2)
+
+| | Item |
+|---|---|
+| ✅ | Modo Jarvis: HUD em tela cheia (reator, painéis, barra e dock), anti burn-in e brilho noturno |
+| ✅ | Um cérebro principal (Gemini) e reservas em ordem fixa, com pausa automática para provedor que falha |
+| ✅ | LFM3 não sobe sozinho (só no modo "Tudo só no celular"): ~1 GB de RAM a menos |
+| ✅ | Latência medida (fim da fala → primeiro áudio) e mostrada no HUD |
+| 🧪 | Fim de turno rápido no Live (400 ms de silêncio) e microfone em blocos de 40 ms |
+| ✅ | Memória temporal: um fato novo no mesmo assunto encerra o antigo e guarda o histórico |
+| ✅ | Voz offline de reserva (motor Google, voz pt-BR instalada) e fala imediata sem internet |
+| ✅ | Consumo: orbe com ritmo limitado, "Aura" por gramática, reconexão dos óculos em espera |
+| 🔜 | Modo quiosque com Device Owner (Aura como tela inicial, sem matança de processos da Samsung) |
+| 🔜 | Detector de voz (Silero VAD) antes da palavra "Aura" e interrupção por VAD local |
+| 🔜 | Painel do carro via OBD-II (ELM327) |
+| 🔜 | n8n como servidor MCP para tarefas lentas |
+
 ## Próximos passos (versão 2.0)
 
 ### Qualidade e base
@@ -37,7 +54,7 @@ Legenda: ✅ pronto · 🧪 pronto, em teste no hardware · 🔜 próximo · �
 - 🔜 Testes instrumentados e CI com emulador
 - 🔜 Build reproduzível para Linux e macOS (script `gradlew` e modelos baixados automaticamente)
 - 🔜 Lançamentos assinados no GitHub Releases e no F-Droid
-- 🔜 Telemetria local de latência por etapa (ouvir, pensar, ferramenta, falar), visível no Diagnóstico
+- 🧪 Telemetria local de latência: fim da fala → primeiro áudio e tempo de ferramenta já no HUD; falta separar ouvir/pensar/falar
 
 ### Inteligência
 - 🔜 Memória semântica com embeddings no aparelho e busca por significado
