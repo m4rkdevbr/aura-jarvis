@@ -15,7 +15,7 @@ data class ParsedTask(
 
 object TaskText {
     private val action = Regex(
-        "(?i)\\b(preciso|precisamos|vou|vamos|tarefa|combin\\w*|lembrar|entregar|enviar|revisar|estudar|pagar|comprar|ligar|reuni[aã]o|prazo|amanh[aã]|deadline)\\b",
+        "(?i)(?<![\\p{L}\\p{N}])(preciso|precisamos|vou|vamos|tarefa|combin\\p{L}*|lembrar|entregar|enviar|revisar|estudar|pagar|comprar|ligar|reuni[aã]o|prazo|amanh[aã]|deadline)(?![\\p{L}\\p{N}])",
     )
 
     fun parse(raw: String, now: Long = System.currentTimeMillis()): ParsedTask? {
@@ -131,13 +131,21 @@ object TaskText {
         return day.atTime(hour, minute).atZone(base.zone).toInstant().toEpochMilli()
     }
 
+    /**
+     * Word boundaries that understand accents. Java 19+ made `\b` ASCII-only, so "às" and "amanhã"
+     * were never stripped on the JVM (Android's ICU engine still matched them): explicit
+     * letter/digit look-arounds behave the same everywhere.
+     */
+    private const val B = "(?<![\\p{L}\\p{N}])"
+    private const val E = "(?![\\p{L}\\p{N}])"
+
     private fun stripSchedule(text: String): String {
         return text
-            .replace(Regex("(?i)\\b(hoje|amanhã|amanha)\\b"), " ")
-            .replace(Regex("(?i)\\bem\\s+\\d{1,3}\\s+minutos?\\b"), " ")
-            .replace(Regex("(?i)\\bem\\s+\\d{1,2}\\s+horas?\\b"), " ")
-            .replace(Regex("(?i)\\b(às|as)\\s*\\d{1,2}([:h]\\d{2})?\\b"), " ")
-            .replace(Regex("(?i)\\b\\d{1,2}\\s*h\\d{0,2}\\b"), " ")
+            .replace(Regex("(?i)${B}(hoje|amanhã|amanha)$E"), " ")
+            .replace(Regex("(?i)${B}em\\s+\\d{1,3}\\s+minutos?$E"), " ")
+            .replace(Regex("(?i)${B}em\\s+\\d{1,2}\\s+horas?$E"), " ")
+            .replace(Regex("(?i)${B}(às|as)\\s*\\d{1,2}([:h]\\d{2})?$E"), " ")
+            .replace(Regex("(?i)$B\\d{1,2}\\s*h\\d{0,2}$E"), " ")
             .replace(Regex("\\s+"), " ")
             .trim(' ', ',', '.', '-')
     }
