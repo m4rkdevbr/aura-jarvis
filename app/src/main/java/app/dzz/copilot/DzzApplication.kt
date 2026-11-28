@@ -86,11 +86,14 @@ class AppHub(application: Application) {
         telegram.bot.running && telegram.bot.sendDocumentToOwner(bytes, name, mime)
     }
     /** MCP connections (GitHub, Notion, Zapier…): their tools become Aura's tools. */
+    /** The home projector (Android TV over network ADB): Aura's projector_* tools. */
+    val projector = app.dzz.copilot.projector.Projector(application, copilot)
     val mcp = app.dzz.copilot.mcp.McpHub(application, store, copilot.brain.tools, copilot.userSkillsDir) { copilot.skills.reload() }
 
     init {
         telegram.tools().forEach { copilot.brain.tools.register(it) }
         phone.tools().forEach { copilot.brain.tools.register(it) }
+        projector.tools().forEach { copilot.brain.tools.register(it) }
         app.dzz.copilot.proactive.Proactive(application, store, glasses) { aura.announce(it) }.start()
         app.dzz.copilot.email.MessagingTools(application, store, chat, telegram.bot).tools()
             .forEach { copilot.brain.tools.register(it) }

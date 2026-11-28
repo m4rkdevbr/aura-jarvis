@@ -475,7 +475,7 @@ class GeminiLive(
         /** Process-wide: survives the per-conversation GeminiLive state. */
         @Volatile private var searchRefusedAt = 0L
         const val TOOL_TIMEOUT_MS = 25_000L
-        private val SLOW_TOOLS = setOf("look", "analyze_problem", "create_image", "web_search", "deep_think")
+        private val SLOW_TOOLS = setOf("look", "analyze_problem", "create_image", "web_search", "deep_think", "projector_look", "projector_power", "projector_send")
 
         fun toolTimeout(name: String): Long = if (name in SLOW_TOOLS) 40_000L else TOOL_TIMEOUT_MS
         const val MAX_TOOL_RESULT = 6_000

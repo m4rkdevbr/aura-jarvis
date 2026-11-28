@@ -769,6 +769,10 @@ class AuraSession(
         "screen_read" -> "Lendo a tela."
         "email_inbox", "email_read" -> "Lendo os e-mails."
         "email_send", "media_send", "whatsapp_message" -> "Preparando o envio."
+        "projector_look" -> "Olhando a tela do projetor."
+        "projector_send" -> "Mandando para o projetor."
+        "projector_status", "projector_power", "projector_key", "projector_volume",
+        "projector_open_app", "projector_play", "projector_type" -> "Mexendo no projetor."
         else -> "Cuidando disso."
     }
 
