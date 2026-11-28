@@ -28,14 +28,17 @@ class OpenAiChatModel(
         .callTimeout(35, TimeUnit.SECONDS)
         .build(),
     private val maxTokens: Int = 600,
+    private val bench: ProviderBench = ProviderBench(),
 ) : ChatModel {
     @Volatile
     var lastProvider: String = ""
         private set
 
     override suspend fun turn(messages: JSONArray, tools: JSONArray): ModelTurn? = withContext(Dispatchers.IO) {
-        for (provider in providers()) {
-            if (provider.key.isBlank() && !provider.url.contains("127.0.0.1")) continue
+        val candidates = BrainPolicy.ordered(
+            providers().filter { it.key.isNotBlank() || it.url.contains("127.0.0.1") },
+        ) { it.label }
+        for (provider in bench.usable(candidates) { it.label }) {
             val payload = JSONObject()
                 .put("model", provider.model)
                 .put("messages", messages)
@@ -50,9 +53,13 @@ class OpenAiChatModel(
                 http.newCall(builder.build()).execute().use { response ->
                     if (response.isSuccessful) response.body?.string() else null
                 }
-            }.getOrNull() ?: continue
-            val turn = Agent.parseOpenAi(body) ?: continue
-            if (turn.text.isBlank() && turn.toolCalls.isEmpty()) continue
+            }.getOrNull()
+            val turn = body?.let { Agent.parseOpenAi(it) }?.takeIf { it.text.isNotBlank() || it.toolCalls.isNotEmpty() }
+            if (turn == null) {
+                bench.failed(provider.label)
+                continue
+            }
+            bench.succeeded(provider.label)
             lastProvider = provider.label
             return@withContext turn
         }

@@ -99,7 +99,8 @@ class CopilotEngine(
 
     /** Reads a finished conversation and keeps what is worth remembering. Returns how many new items. */
     suspend fun learn(transcript: String): Int = withContext(Dispatchers.IO) {
-        val known = mind.recent(40).map { it.text }
+        // With the subject, so the learner reuses it when a fact changes (and the old one closes).
+        val known = mind.recent(40).map { if (it.subject.isBlank()) it.text else "[${it.subject}] ${it.text}" }
         val reply = cloud.text(app.dzz.copilot.brain.Learner.prompt(transcript, known)) ?: return@withContext 0
         mind.learn(app.dzz.copilot.brain.Learner.parse(reply.text))
     }

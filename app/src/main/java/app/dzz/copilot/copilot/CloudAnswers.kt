@@ -77,8 +77,9 @@ class CloudAnswers(private val store: PreferencesStore) {
     }
 
     private fun cloudText(prompt: String, geminiTokens: Int): CloudReply? {
-        groq(store.groqKey.value.trim(), prompt)?.let { return CloudReply(it, "Groq") }
+        // Gemini is the main brain (BrainPolicy); Groq and the rest are reserves.
         geminiText(store.geminiKey.value.trim(), prompt, geminiTokens)?.let { return CloudReply(it, "Gemini") }
+        groq(store.groqKey.value.trim(), prompt)?.let { return CloudReply(it, "Groq") }
         silicon(store.siliconFlowKey.value.trim(), prompt, null)?.let { return CloudReply(it, "SiliconFlow") }
         ollama(store.ollamaKey.value.trim(), prompt)?.let { return CloudReply(it, "Ollama") }
         openRouter(store.openRouterKey.value.trim(), prompt, null)?.let { return CloudReply(it, "OpenRouter") }

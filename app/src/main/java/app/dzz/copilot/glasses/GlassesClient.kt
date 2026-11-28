@@ -220,11 +220,33 @@ class GlassesClient(
         }
     }
 
-    fun reconnectSaved() {
+    /**
+     * Reconnects to the saved glasses. Automatic callers (health monitor, service restart) leave a
+     * running backoff alone: restarting it at attempt 0 every few minutes is what kept the radio
+     * retrying every few seconds while the glasses were off. [manual] (the user asked) starts fresh.
+     */
+    fun reconnectSaved(manual: Boolean = false) {
         val address = store.deviceAddress.value ?: return
-        if (current().phase == LinkPhase.Ready || current().phase == LinkPhase.Connecting) return
+        val phase = current().phase
+        if (phase == LinkPhase.Ready || phase == LinkPhase.Connecting) return
+        if (!manual && phase == LinkPhase.Failed && reconnectAttempt > 0 && !userGone) return
         userGone = false
         connect(address, store.deviceName.value)
+    }
+
+    /**
+     * The glasses just appeared on Bluetooth (classic link up): skip whatever backoff is pending and
+     * connect now, so a long standby interval never delays putting them on.
+     */
+    fun onGlassesNearby(name: String?) {
+        if (!DeviceNames.looksLikeGlasses(name)) return
+        handler.post {
+            val phase = current().phase
+            if (userGone || (phase != LinkPhase.Failed && phase != LinkPhase.Idle)) return@post
+            val address = store.deviceAddress.value ?: return@post
+            log("Óculos apareceram no Bluetooth ($name); conectando agora.")
+            connect(address, store.deviceName.value)
+        }
     }
 
     fun disconnect() {
@@ -721,7 +743,7 @@ class GlassesClient(
             val link = gatt
             if (link == null) {
                 log("Sem GATT para reabrir QC — reconecte.")
-                reconnectSaved()
+                reconnectSaved(manual = true)
                 return@post
             }
             if (current().qcChannel && writeChar?.uuid == QC_WRITE) {
@@ -971,12 +993,8 @@ class GlassesClient(
         }
         if (!userGone && store.keepAlive.value) {
             log(message)
-            // GATT 133 and flaky links recover faster with a short first retry.
-            val delayMs = when {
-                reconnectAttempt == 0 -> 900L
-                reconnectAttempt == 1 -> 1_800L
-                else -> (2_500L shl (reconnectAttempt - 2).coerceAtMost(3)).coerceAtMost(20_000L)
-            }
+            val delayMs = app.dzz.copilot.health.HealthRules.reconnectDelayMs(reconnectAttempt)
+            if (delayMs >= 60_000L) log("Óculos fora de alcance; nova tentativa em ${delayMs / 1000} s.")
             reconnectAttempt++
             handler.removeCallbacks(reconnectRunnable)
             handler.postDelayed(reconnectRunnable, delayMs)

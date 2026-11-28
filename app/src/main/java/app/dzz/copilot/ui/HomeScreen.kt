@@ -57,6 +57,7 @@ fun HomeScreen(
     onGuide: () -> Unit,
     onSettings: () -> Unit,
     onPanel: () -> Unit = {},
+    onHud: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val hub = context.hub()
@@ -138,6 +139,16 @@ fun HomeScreen(
                     color = Copper,
                 )
             }
+        }
+
+        // Full-screen dashboard for a phone dedicated to Aura.
+        item {
+            ActionRow(
+                title = "Modo Jarvis",
+                detail = "Painel em tela cheia: Aura, agenda, sistema, óculos e mensagens",
+                icon = Icons.Filled.Tv,
+                onClick = onHud,
+            )
         }
 
         // Glasses at a glance.

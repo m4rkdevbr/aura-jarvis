@@ -41,7 +41,14 @@ class AuraVoice(
     private val appContext = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val audio = appContext.getSystemService(AudioManager::class.java)
-    private val http = OkHttpClient.Builder().callTimeout(14, TimeUnit.SECONDS).build()
+    private val http = OkHttpClient.Builder().callTimeout(OfflineVoice.CLOUD_TIMEOUT_S, TimeUnit.SECONDS).build()
+    private val connectivity = appContext.getSystemService(android.net.ConnectivityManager::class.java)
+
+    /** True with a validated internet connection (the cloud voice can answer). */
+    private fun online(): Boolean = runCatching {
+        val caps = connectivity?.getNetworkCapabilities(connectivity.activeNetwork) ?: return false
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }.getOrDefault(true)
     private var tts: TextToSpeech? = null
     private var ready = false
     /** Prefer A2DP / media route to the glasses — never HFP/SCO. */
@@ -49,19 +56,41 @@ class AuraVoice(
     var glassesRoute: Boolean = false
 
     init {
-        tts = TextToSpeech(appContext) { status ->
+        // Google's engine has pt-BR voices that run offline; the Samsung default often has none.
+        val engineName = GOOGLE_TTS.takeIf { pkg ->
+            runCatching { appContext.packageManager.getPackageInfo(pkg, 0) }.isSuccess
+        }
+        tts = TextToSpeech(appContext, { status ->
             if (status != TextToSpeech.SUCCESS) return@TextToSpeech
             val engine = tts ?: return@TextToSpeech
             engine.language = Locale("pt", "BR")
             engine.setPitch(1.04f)
             engine.setSpeechRate(1.0f)
-            val voice = engine.voices.orEmpty()
-                .filter { it.locale.language == "pt" && !isMaleVoice(it.name) }
-                .maxByOrNull { score(it) }
+            val voices = engine.voices.orEmpty().toList()
+            val pick = OfflineVoice.pick(
+                voices.map {
+                    OfflineVoice.Candidate(
+                        name = it.name,
+                        language = it.locale.language,
+                        country = it.locale.country,
+                        quality = it.quality,
+                        needsNetwork = it.isNetworkConnectionRequired,
+                        notInstalled = it.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED),
+                    )
+                },
+                ::isMaleVoice,
+            )
+            val voice = voices.firstOrNull { it.name == pick?.name }
             if (voice != null) engine.voice = voice
+            Log.i(
+                TAG,
+                "voz de reserva: ${voice?.name ?: "padrão do sistema"} " +
+                    "(${if (voice?.isNetworkConnectionRequired == false) "offline" else "pode precisar de internet"}; " +
+                    "motor ${engineName ?: "padrão"}, ${voices.count { it.locale.language == "pt" }} vozes pt)",
+            )
             engine.setAudioAttributes(mediaAttributes())
             ready = true
-        }
+        }, engineName)
     }
 
     fun speakQuick(text: String, onDone: (() -> Unit)? = null) {
@@ -75,6 +104,12 @@ class AuraVoice(
     fun speak(text: String, onDone: (() -> Unit)? = null) {
         if (!store.speakAloud.value || text.isBlank()) {
             main.post { onDone?.invoke() }
+            return
+        }
+        if (!online()) {
+            // No internet: speak right away with the offline voice instead of waiting for the
+            // cloud voice to time out.
+            main.post { systemSpeak(text, onDone) }
             return
         }
         Thread {
@@ -310,18 +345,10 @@ class AuraVoice(
         return Regex("(^|[^a-z])male|masculin|-m-|#male").containsMatchIn(n)
     }
 
-    private fun score(voice: android.speech.tts.Voice): Int {
-        var value = voice.quality
-        val name = voice.name.lowercase()
-        if (name.contains("female") || name.contains("-f") || name.contains("fem")) value += 8
-        if (voice.locale.country.equals("BR", true)) value += 4
-        if (!voice.isNetworkConnectionRequired) value += 1
-        return value
-    }
-
     private companion object {
         const val TAG = "AuraVoice"
         const val SAMPLE_RATE = 24_000
+        const val GOOGLE_TTS = "com.google.android.tts"
         val JSON = "application/json".toMediaType()
 
         fun isScoLike(type: Int): Boolean {

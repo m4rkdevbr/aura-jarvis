@@ -67,6 +67,10 @@ class PhoneMicEngine(
     /** True while Aura waits for a command (after "Aura", in a dialogue or live translation). */
     var commandOpen: () -> Boolean = { true }
 
+    /** Idle segments dropped on the phone without "Aura" (diagnostics). */
+    @Volatile var idleDropped = 0L
+        private set
+
     /**
      * Set during a Gemini Live conversation: every raw 20 ms frame goes here instead of the VAD and
      * Whisper path, even while Aura talks (so the user can cut in).
@@ -288,8 +292,18 @@ class PhoneMicEngine(
                 // The offline model runs first: "Aura" said out loud is the user's intent, so it never
                 // goes through the voice print. Short phrases on the phone mic (the print was recorded
                 // on the glasses) scored near zero and the wake word was ignored for minutes.
-                val local = localAsr?.takeIf { store.localWake.value && it.ready }?.transcribe(pcm)
+                val asr = localAsr?.takeIf { store.localWake.value && it.ready }
+                // Idle (no command window): without "Aura" the segment is dropped anyway (see
+                // transcribe), so check the wake word with the cheap grammar pass first and skip the
+                // full decode and the voice-print model for TV, music and other people.
+                if (asr != null && !commandOpen() && asr.hearsWake(pcm) == false) {
+                    idleDropped++
+                    if (idleDropped % 50 == 1L) Log.i(TAG, "fala sem \"Aura\" descartada no aparelho ($idleDropped até agora)")
+                    return@execute
+                }
+                val local = asr?.transcribe(pcm)
                 val wakeHeard = local != null && LocalAsr.hasWake(local)
+                if (asr != null && local != null && !wakeHeard && !commandOpen()) return@execute
                 if (!wakeHeard && focus?.isUser(pcm) == false) {
                     Log.i(TAG, "voz de outra pessoa ignorada")
                     return@execute

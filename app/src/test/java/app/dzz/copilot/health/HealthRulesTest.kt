@@ -23,6 +23,19 @@ class HealthRulesTest {
     }
 
     @Test
+    fun reconnectBacksOffToStandbyWhenGlassesAreAway() {
+        assertEquals(900L, HealthRules.reconnectDelayMs(0))
+        assertEquals(1_800L, HealthRules.reconnectDelayMs(1))
+        assertEquals(20_000L, HealthRules.reconnectDelayMs(5))
+        // Glasses off or out of range: stop hammering the radio every 20 s.
+        assertEquals(60_000L, HealthRules.reconnectDelayMs(6))
+        assertEquals(HealthRules.STANDBY_RETRY_MS, HealthRules.reconnectDelayMs(10))
+        assertEquals(HealthRules.STANDBY_RETRY_MS, HealthRules.reconnectDelayMs(500))
+        // Delays never shrink as failures pile up.
+        (1..40).forEach { assert(HealthRules.reconnectDelayMs(it) >= HealthRules.reconnectDelayMs(it - 1)) }
+    }
+
+    @Test
     fun respectsUserAndCooldown() {
         assertEquals(Repair.None, repair(LinkPhase.Idle, down = 200_000, user = true))
         assertEquals(Repair.None, repair(LinkPhase.Idle, down = 200_000, since = 60_000))
