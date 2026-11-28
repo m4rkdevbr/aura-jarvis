@@ -454,7 +454,7 @@ class GeminiLive(
         const val IDLE_MS = 30_000L
         const val VOICE_RMS = 900.0
         const val TOOL_TIMEOUT_MS = 25_000L
-        private val SLOW_TOOLS = setOf("look", "analyze_problem", "create_image", "web_search", "deep_think")
+        private val SLOW_TOOLS = setOf("look", "analyze_problem", "create_image", "web_search", "deep_think", "projector_look", "projector_power", "projector_send")
 
         fun toolTimeout(name: String): Long = if (name in SLOW_TOOLS) 40_000L else TOOL_TIMEOUT_MS
         const val MAX_TOOL_RESULT = 6_000

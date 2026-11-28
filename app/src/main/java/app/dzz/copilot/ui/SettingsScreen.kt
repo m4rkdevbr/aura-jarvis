@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -74,6 +75,7 @@ private val settingsTitles = mapOf(
     "conexoes" to "Conexões e plugins",
     "celular" to "Celular e iniciativa",
     "mensagens" to "E-mail e Telegram",
+    "projetor" to "Projetor",
     "voce" to "Você e memória",
     "cerebro" to "Cérebro e nuvem",
     "diagnostico" to "Diagnóstico",
@@ -216,6 +218,15 @@ fun SettingsScreen(onBack: () -> Unit) {
                     icon = Icons.Filled.Email,
                     accent = false,
                     onClick = { section = "mensagens" },
+                )
+            }
+            item {
+                ActionRow(
+                    title = "Projetor",
+                    detail = "Controle do projetor da casa pelo Wi-Fi",
+                    icon = Icons.Filled.Tv,
+                    accent = false,
+                    onClick = { section = "projetor" },
                 )
             }
             item {
@@ -391,6 +402,9 @@ fun SettingsScreen(onBack: () -> Unit) {
                     }
                 }
                 item { VoiceFocusCard() }
+                }
+                "projetor" -> {
+                item { ProjectorCard() }
                 }
                 "conexoes" -> {
                 item { ConnectionsCard() }

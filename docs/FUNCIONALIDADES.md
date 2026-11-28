@@ -149,6 +149,14 @@ Jetpack Compose com Material 3 e o tema "Aurora" ([`ui/`](../app/src/main/java/a
 - Conversa com histórico, imagens e chat digitado.
 - Painel com as análises de raciocínio.
 - Álbum das fotos dos óculos.
-- Ajustes em 8 categorias: Óculos, Voz e conversa, Conexões e plugins, Celular e iniciativa, E-mail e Telegram, Você e memória, Cérebro e nuvem, Diagnóstico.
+- Ajustes em 9 categorias: Óculos, Voz e conversa, Conexões e plugins, Celular e iniciativa, E-mail e Telegram, Projetor, Você e memória, Cérebro e nuvem, Diagnóstico.
 - Widget de status na tela inicial ([`widget/StatusWidget.kt`](../app/src/main/java/app/dzz/copilot/widget/StatusWidget.kt)).
 - Serviço em primeiro plano que mantém os óculos conectados ([`glasses/GlassesService.kt`](../app/src/main/java/app/dzz/copilot/glasses/GlassesService.kt)).
+
+## 11. Projetor da casa
+
+A Aura controla um projetor ou TV com Android TV pela rede Wi-Fi, direto do celular, sem PC no meio ([`projector/`](../app/src/main/java/app/dzz/copilot/projector/)). Ela fala o protocolo ADB por TCP (porta 5555) com um cliente próprio, sem bibliotecas, incluindo a autorização por chave RSA: na primeira vez o projetor mostra "Permitir depuração?" e depois lembra do celular.
+
+- Ferramentas de voz: `projector_status`, `projector_power` (ligar e pôr em espera; tenta Wake-on-LAN se o projetor sumiu da rede), `projector_key` (setas, OK, voltar, início, play, pausa, avançar…), `projector_volume`, `projector_open_app` (YouTube, SmartTube, Globoplay, Prime Video, Netflix, VLC, Espelhar, Ajustes…), `projector_play` (abre um link ou busca um vídeo no YouTube/SmartTube), `projector_type` (digita num campo), `projector_send` (manda a última foto ou vídeo dos óculos, ou um arquivo do celular, e abre na tela) e `projector_look` (print da tela do projetor descrito pela IA).
+- Nenhuma ferramenta aceita comando de shell livre: só ações fixas, com textos e links filtrados.
+- Ajustes > Projetor: endereço IP (padrão 192.168.0.84), teste de conexão e um controle rápido.
