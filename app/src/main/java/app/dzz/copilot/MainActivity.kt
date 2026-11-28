@@ -1,6 +1,7 @@
 package app.dzz.copilot
 
 import android.os.Bundle
+import app.dzz.copilot.glasses.LinkPhase
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -81,6 +82,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        reopenGlasses()
         // Only re-check; do not force a second FGS start (port race).
         Thread {
             runCatching {
@@ -91,6 +93,21 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }.start()
+    }
+
+    /**
+     * Opening the app means the user wants the glasses: bring back the service and the command
+     * channel if they were left off (a "Desconectar" from the notification, or a service the system
+     * stopped). Before, only the Óculos tab did this, so the home showed "não pareado" indefinitely.
+     */
+    private fun reopenGlasses() {
+        val app = application as? DzzApplication ?: return
+        val hub = app.hubIfReady() ?: return
+        if (!hub.store.keepAlive.value || hub.store.deviceAddress.value.isNullOrBlank()) return
+        val phase = hub.glasses.snapshot.value.phase
+        if (phase != LinkPhase.Idle && phase != LinkPhase.Failed) return
+        app.ensureGlassesService()
+        hub.glasses.reconnectSaved(manual = true)
     }
 
     private fun ensureLocalBrain() {

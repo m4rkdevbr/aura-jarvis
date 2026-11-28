@@ -1,6 +1,14 @@
 package app.dzz.copilot
 
 import android.app.Application
+import android.bluetooth.BluetoothDevice
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.util.Log
+import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import app.dzz.copilot.copilot.CopilotEngine
 import app.dzz.copilot.data.ChatLog
 import app.dzz.copilot.data.PreferencesStore
@@ -30,6 +38,27 @@ class DzzApplication : Application() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var autoImportJob: Job? = null
+
+    private val aclReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != BluetoothDevice.ACTION_ACL_CONNECTED) return
+            val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                ?: return
+            val name = runCatching { device.name }.getOrNull()
+            hub.glasses.onGlassesReturned(name, device.address)
+            ensureGlassesService()
+        }
+    }
+
+    /** Starts the foreground service when "Manter conexão em segundo plano" is on and a device is saved. */
+    fun ensureGlassesService() {
+        if (!hub.store.keepAlive.value || hub.store.deviceAddress.value.isNullOrBlank()) return
+        if (GlassesService.running) return
+        // Android 12+ may refuse a foreground start from the background; the reconnect above
+        // still runs in-process, and the service comes up next time the app is opened.
+        runCatching { GlassesService.start(this) }
+            .onFailure { Log.w("DzzGlasses", "serviço dos óculos não iniciou agora: ${it.message}") }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -63,6 +92,15 @@ class DzzApplication : Application() {
         if (hub.store.keepAlive.value && !hub.store.deviceAddress.value.isNullOrBlank()) {
             GlassesService.start(this)
         }
+        // Lives as long as the process (kept up by the accessibility service), not only while
+        // GlassesService runs: otherwise a stopped service meant the glasses audio came back but
+        // the command channel never did ("não pareado" on the home screen).
+        ContextCompat.registerReceiver(
+            this,
+            aclReceiver,
+            IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED),
+            ContextCompat.RECEIVER_EXPORTED,
+        )
         // FGS start is deferred to MainActivity (Android 12+ background limits).
         scope.launch(Dispatchers.IO) { hub.onDeviceLlm.refresh() }
     }

@@ -249,6 +249,23 @@ class GlassesClient(
         }
     }
 
+    /**
+     * The saved glasses came back on the classic Bluetooth link (turned on, back in range). That
+     * starts a new session: a "Desconectar" from before no longer applies, so the command channel
+     * reopens together with the audio instead of staying off until the Óculos tab is opened.
+     */
+    fun onGlassesReturned(name: String?, address: String?) {
+        val saved = store.deviceAddress.value ?: return
+        val same = address?.equals(saved, ignoreCase = true) == true
+        if (!same && !DeviceNames.looksLikeGlasses(name)) return
+        handler.post {
+            if (userGone) log("Óculos voltaram ao Bluetooth; reabrindo o canal de comando.")
+            userGone = false
+            reconnectAttempt = 0
+        }
+        onGlassesNearby(name ?: store.deviceName.value)
+    }
+
     fun disconnect() {
         userGone = true
         handler.removeCallbacks(reconnectRunnable)

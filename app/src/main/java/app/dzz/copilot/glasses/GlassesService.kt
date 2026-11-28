@@ -3,11 +3,8 @@ package app.dzz.copilot.glasses
 import android.Manifest
 import android.app.PendingIntent
 import android.app.Service
-import android.bluetooth.BluetoothDevice
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.location.Location
@@ -18,7 +15,6 @@ import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import androidx.core.content.IntentCompat
 import app.dzz.copilot.MainActivity
 import app.dzz.copilot.R
 import app.dzz.copilot.hub
@@ -45,25 +41,9 @@ class GlassesService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    /** Wakes the reconnect as soon as the glasses come back on Bluetooth (see onGlassesNearby). */
-    private val aclReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action != BluetoothDevice.ACTION_ACL_CONNECTED) return
-            val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-                ?: return
-            val name = runCatching { device.name }.getOrNull()
-            hub().glasses.onGlassesNearby(name)
-        }
-    }
-
     override fun onCreate() {
         super.onCreate()
-        ContextCompat.registerReceiver(
-            this,
-            aclReceiver,
-            IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED),
-            ContextCompat.RECEIVER_EXPORTED,
-        )
+        running = true
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -114,7 +94,7 @@ class GlassesService : Service() {
     }
 
     override fun onDestroy() {
-        runCatching { unregisterReceiver(aclReceiver) }
+        running = false
         hub().aura.stop()
         stopLocation()
         scope.cancel()
@@ -229,6 +209,10 @@ class GlassesService : Service() {
     companion object {
         const val ACTION_DISCONNECT = "app.dzz.copilot.DISCONNECT"
         private const val NOTIFICATION_ID = 41
+
+        /** True between onCreate and onDestroy; lets the app restart a service that was stopped. */
+        @Volatile var running = false
+            private set
 
         fun start(context: Context) {
             val intent = Intent(context, GlassesService::class.java)
