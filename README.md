@@ -13,13 +13,14 @@ Você fala "Aura". Ela escuta pelo microfone dos óculos, vê pela câmera deles
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4)
 ![Testes](https://img.shields.io/badge/testes-103%20passando-brightgreen)
+[![Build](https://github.com/m4rkdevbr/aura-jarvis/actions/workflows/android.yml/badge.svg)](https://github.com/m4rkdevbr/aura-jarvis/actions/workflows/android.yml)
 [![Contribua](https://img.shields.io/badge/contribui%C3%A7%C3%B5es-bem--vindas-orange.svg)](CONTRIBUTING.md)
 
-[Visão](docs/VISAO.md) · [Funcionalidades](docs/FUNCIONALIDADES.md) · [Arquitetura](docs/ARQUITETURA.md) · [Protocolo dos óculos](docs/PROTOCOLO-OCULOS.md) · [Roadmap](docs/ROADMAP.md) · [Compilar](docs/COMPILAR.md) · [Contribuir](CONTRIBUTING.md)
+[English](README.en.md) · [Visão](docs/VISAO.md) · [Funcionalidades](docs/FUNCIONALIDADES.md) · [Arquitetura](docs/ARQUITETURA.md) · [Protocolo dos óculos](docs/PROTOCOLO-OCULOS.md) · [Roadmap](docs/ROADMAP.md) · [Compilar](docs/COMPILAR.md) · [Contribuir](CONTRIBUTING.md)
 
 </div>
 
-> **English summary.** Aura Jarvis is an open-source, Android-native personal AI assistant for camera smart glasses. It does wake word, full-duplex voice (Gemini Live), vision from the glasses camera, and ~50 native tools over the phone (calendar, SMS, calls, e-mail, WhatsApp, Telegram, files, screen reading, in-app search, MCP servers). It has long-term memory that learns from every conversation, 20 reasoning frameworks, an on-device LLM for offline use, and a self-healing health monitor. The docs are in Portuguese (Brazil) first; English translations are a great first contribution.
+> **[Read in English →](README.en.md)** Aura Jarvis is an open-source, Android-native personal AI assistant for camera smart glasses: wake word, full-duplex voice, vision, ~50 phone tools, MCP, long-term memory and an on-device LLM.
 
 ---
 
@@ -152,6 +153,10 @@ A Aura tem acesso a coisas muito pessoais: mensagens, e-mails, agenda, câmera. 
 ## Aviso
 
 A Aura é um projeto independente e de código aberto. Ela não é afiliada, endossada nem patrocinada pelos fabricantes dos óculos nem pelos autores do app DZZ. O protocolo dos óculos foi documentado para fins de interoperabilidade, e nenhum código de terceiros está incluído neste repositório. Os nomes de produtos citados pertencem aos seus donos.
+
+## Autor
+
+Criado por **Fábio Marques**, Full-Stack & AI Engineer · [LinkedIn](https://www.linkedin.com/in/m4rkdev/)
 
 ## Licença
 
