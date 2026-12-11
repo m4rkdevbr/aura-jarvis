@@ -29,6 +29,8 @@ data class GlassesSnapshot(
     val firmware: String? = null,
     val qcChannel: Boolean = false,
     val alternateChannel: Boolean = false,
+    /** Beken BK7258 glasses (e.g. SMA-2340): BLE only provisions Wi-Fi; the camera runs over the LAN. */
+    val beken: Boolean = false,
     val mode: String = "parado",
     val audioPackets: Int = 0,
     val wifiSsid: String? = null,

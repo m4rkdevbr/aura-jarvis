@@ -135,6 +135,23 @@ class MediaSync(
         } finally {
             held?.close()
             glasses.fire(QcProtocol.CONTROL, QcProtocol.transferStop())
+            held?.network?.let { network -> scope.launch { checkInternetBack(network) } }
+        }
+    }
+
+    /** Diagnostic notes (wired to the local event log). */
+    var onNote: (String) -> Unit = {}
+
+    private suspend fun checkInternetBack(glassesNetwork: Network) {
+        val back = InternetRestore(appContext).ensureInternet(glassesNetwork)
+        onNote(if (back) "Wi‑Fi voltou à internet após importar" else "Wi‑Fi não voltou à internet após importar")
+        if (!back) {
+            val current = _progress.value
+            if (!current.running) {
+                _progress.value = current.copy(
+                    message = current.message + " O celular não voltou sozinho para a internet: abra o Wi‑Fi e escolha a sua rede.",
+                )
+            }
         }
     }
 

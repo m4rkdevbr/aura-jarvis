@@ -3,6 +3,7 @@ package app.dzz.copilot
 import android.app.Application
 import app.dzz.copilot.copilot.CopilotEngine
 import app.dzz.copilot.data.ChatLog
+import app.dzz.copilot.data.Diagnostics
 import app.dzz.copilot.data.PreferencesStore
 import app.dzz.copilot.data.Vault
 import app.dzz.copilot.phone.PhoneStage
@@ -33,8 +34,10 @@ class DzzApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        hub = AppHub(this)
+        val diagnostics = Diagnostics(this).also { it.installCrashHandler() }
+        hub = AppHub(this, diagnostics)
         Channels.ensure(this)
+        recordGlassesLog(diagnostics)
         scope.launch {
             hub.glasses.snapshot.collect { StatusWidget.update(this@DzzApplication) }
         }
@@ -66,9 +69,27 @@ class DzzApplication : Application() {
         // FGS start is deferred to MainActivity (Android 12+ background limits).
         scope.launch(Dispatchers.IO) { hub.onDeviceLlm.refresh() }
     }
+
+    /** Copies new lines of the glasses' rolling log, plus phase changes, into the local event log. */
+    private fun recordGlassesLog(diagnostics: Diagnostics) {
+        scope.launch(Dispatchers.IO) {
+            var last: String? = null
+            hub.glasses.diagnostics.collect { text ->
+                val lines = text.lines().filter { it.isNotBlank() }
+                Diagnostics.newLines(last, lines).forEach { diagnostics.record("óculos: $it") }
+                last = lines.lastOrNull() ?: last
+            }
+        }
+        scope.launch(Dispatchers.IO) {
+            hub.glasses.snapshot
+                .map { "${it.phase} · ${it.status}${it.lastError?.let { e -> " · $e" } ?: ""}" }
+                .distinctUntilChanged()
+                .collect { diagnostics.record("estado: $it") }
+        }
+    }
 }
 
-class AppHub(application: Application) {
+class AppHub(application: Application, val diagnostics: Diagnostics) {
     val store = PreferencesStore(application)
     val onDeviceLlm = app.dzz.copilot.copilot.OnDeviceLlmRuntime(application)
     val localLfm = app.dzz.copilot.copilot.LocalLfmBrain(store)
@@ -89,6 +110,7 @@ class AppHub(application: Application) {
     val mcp = app.dzz.copilot.mcp.McpHub(application, store, copilot.brain.tools, copilot.userSkillsDir) { copilot.skills.reload() }
 
     init {
+        media.onNote = { diagnostics.record(it) }
         telegram.tools().forEach { copilot.brain.tools.register(it) }
         phone.tools().forEach { copilot.brain.tools.register(it) }
         app.dzz.copilot.proactive.Proactive(application, store, glasses) { aura.announce(it) }.start()

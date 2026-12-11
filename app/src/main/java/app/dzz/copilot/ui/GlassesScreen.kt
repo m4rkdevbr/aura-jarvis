@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import app.dzz.copilot.glasses.GlassesService
 import app.dzz.copilot.glasses.LinkPhase
+import app.dzz.copilot.glasses.RecoveryAction
 import app.dzz.copilot.hub
 import app.dzz.copilot.voice.AuraPhase
 
@@ -48,6 +49,9 @@ fun GlassesScreen(onSettings: () -> Unit) {
     val paired by hub.glasses.paired.collectAsState()
     val aura by hub.aura.state.collectAsState()
     val progress by hub.media.progress.collectAsState()
+    val savedAddress by hub.store.deviceAddress.collectAsState()
+    val phone = rememberPhoneFacts()
+    val diagnosis = diagnoseLink(snap, phone, hasSavedDevice = !savedAddress.isNullOrBlank())
     var showAll by remember { mutableStateOf(false) }
     var afterPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
     val enableBluetooth = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
@@ -179,6 +183,24 @@ fun GlassesScreen(onSettings: () -> Unit) {
                 }
             }
         }
+        diagnosis?.let { found ->
+            item(key = "link-doctor") {
+                LinkDoctorCard(found) { action ->
+                    when (action) {
+                        RecoveryAction.EnableBluetooth ->
+                            enableBluetooth.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                        RecoveryAction.GrantPermission -> requestThen(blePermissions()) { hub.glasses.connectPairedIfIdle() }
+                        RecoveryAction.StopOtherApp -> openRivalAppSettings(context, phone.rivals.first())
+                        RecoveryAction.BluetoothSettings -> openBluetoothSettings(context)
+                        RecoveryAction.Retry, RecoveryAction.ReconnectNow ->
+                            if (savedAddress.isNullOrBlank()) ensureScan() else hub.glasses.reconnectSaved(manual = true)
+                        RecoveryAction.ReopenChannel -> hub.glasses.reopenQcChannel()
+                        RecoveryAction.ForceReconnect -> hub.glasses.forceQcReconnect(manual = true)
+                        RecoveryAction.Scan -> ensureScan()
+                    }
+                }
+            }
+        }
         item {
             SectionCard(snap.name ?: "Nenhum óculos") {
                 Text(snap.status, style = MaterialTheme.typography.bodyLarge)
@@ -189,7 +211,7 @@ fun GlassesScreen(onSettings: () -> Unit) {
                 if (!snap.firmware.isNullOrBlank()) Text(snap.firmware.orEmpty(), style = mutedStyle())
                 Text("Modo: ${snap.mode}", style = mutedStyle())
                 if (snap.audioPackets > 0) Text("Pacotes de áudio: ${snap.audioPackets}", style = mutedStyle())
-                if (!snap.lastError.isNullOrBlank()) {
+                if (diagnosis == null && !snap.lastError.isNullOrBlank()) {
                     Text(snap.lastError.orEmpty(), color = MaterialTheme.colorScheme.error)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

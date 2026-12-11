@@ -17,6 +17,7 @@ import app.dzz.copilot.hub
 @Composable
 fun GuideScreen(onTasks: () -> Unit, onAlbum: () -> Unit) {
     val hub = LocalContext.current.hub()
+    val batteryRestricted = rememberBatteryRestricted()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = screenPadding(),
@@ -27,6 +28,9 @@ fun GuideScreen(onTasks: () -> Unit, onAlbum: () -> Unit) {
                 title = "Guia",
                 subtitle = "Toque no card ou diga Aura. Depois da resposta, continue sem repetir o nome.",
             )
+        }
+        if (batteryRestricted) {
+            item(key = "battery") { BatteryExemptionCard() }
         }
         item {
             SectionCard("Pelos óculos") {

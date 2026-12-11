@@ -762,6 +762,11 @@ fun SettingsScreen(onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                         )
                         TextButton(onClick = { clipboard.setText(AnnotatedString(log)) }) { Text("Copiar registro") }
+                        TextButton(onClick = { exportDiagnostics(context) }) { Text("Exportar diagnóstico completo") }
+                        Text(
+                            "Junta estado da conexão, última falha do app e eventos recentes num arquivo em Downloads/Aura. Nada é enviado sozinho; você escolhe com quem compartilhar.",
+                            style = mutedStyle(),
+                        )
                         if (Build.VERSION.SDK_INT >= 31) {
                             TextButton(onClick = {
                                 context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))

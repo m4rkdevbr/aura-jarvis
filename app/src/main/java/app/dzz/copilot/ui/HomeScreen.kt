@@ -83,6 +83,7 @@ fun HomeScreen(
         LinkPhase.Failed -> "Falha na conexão"
         LinkPhase.Idle -> "Óculos desconectados"
     }
+    val batteryRestricted = rememberBatteryRestricted()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -103,6 +104,10 @@ fun HomeScreen(
                     action = { HeaderIconButton(Icons.Filled.Tv, "Painel", onPanel) },
                 )
             }
+        }
+
+        if (batteryRestricted) {
+            item(key = "battery") { BatteryExemptionCard() }
         }
 
         // Aura herself: tap to talk.
